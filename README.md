@@ -73,8 +73,12 @@ make down
 ## Структура репозитория
 
 ```
-.github/workflows/         
-  ci.yml                   - автоматическая проверка проекта при изменениях
+.github/
+  actions/ci-tools/
+    action.yml             - установка Docker CLI и Compose в заданиях CI
+  workflows/
+    ci.yml                 - автоматическая проверка проекта при изменениях
+  CODEOWNERS               - владельцы критических файлов, у которых запрашивается ревью
 
 app/                       
   routers/                 - HTTP-эндпоинты API, разделенные по сущностям
@@ -122,6 +126,7 @@ migrations/
 scripts/
   __init__.py		   - обозначает scripts как Python-пакет
   backup.py		   - резервное копирование и восстановление БД (make backup, make restore)
+  ci_db_check.sh           - проверка миграций и резервного копирования на тестовой БД
   container_check.sh       - автоматическая проверка окружения
   container_db.sh          - миграции, резервная копия и восстановление в контейнерах
 
@@ -134,6 +139,7 @@ tests/
   test_auth.py             - тесты аутентификации
   test_backup.py	   - тесты резервного копирования и восстановления
   test_books.py            - тесты работы с книгами
+  test_ci_config.py        - проверка, что обязательные правила CI не ослаблены
   test_container_rules.py  - статические проверки запретов: latest, root, секреты, healthcheck, порты, лимиты
   test_db_integration.py   - интеграционные тесты с БД: ограничения, изоляция данных
   test_health.py           - тесты health-check эндпоинта
