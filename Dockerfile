@@ -24,6 +24,13 @@ COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app static ./static
 COPY --chown=app:app alembic.ini .
 
+# связь образа с репозиторием: registry сам привязывает пакет к library и дает ему доступ
+LABEL org.opencontainers.image.source="https://github.com/whyflatwhite/library"
+
+# версия образа (тег) передается при сборке и отдается адресом /version
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 USER app
 
 EXPOSE 8000

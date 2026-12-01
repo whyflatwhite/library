@@ -1,0 +1,78 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy - развернуть тег, rollback - вернуть предыдущую проверенную версию"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      tag:
+        description: "Тег образа, например sha-1a2b3c4 (для deploy обязателен)"
+        required: false
+        type: string
+      image_repo:
+        description: "Репозиторий образа (по умолчанию ghcr.io/<владелец>/library-api)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, linux, staging]
+    environment: staging
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Choose action and tag
+        id: plan
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_REPO: ${{ inputs.image_repo }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_run" ]; then
+            echo "action=deploy" >> "$GITHUB_OUTPUT"
+            echo "tag=sha-${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
+          else
+            echo "action=$INPUT_ACTION" >> "$GITHUB_OUTPUT"
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          fi
+          echo "repo=${INPUT_REPO:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/library-api}" >> "$GITHUB_OUTPUT"
+      - name: Registry login (token lives only for this run)
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Deploy and verify the release
+        shell: bash
+        env:
+          ACTION: ${{ steps.plan.outputs.action }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          IMAGE_REPO: ${{ steps.plan.outputs.repo }}
+        run: bash scripts/deploy.sh "$ACTION" "$TAG"
+      - name: Registry logout
+        if: always()
+        run: docker logout ghcr.io
