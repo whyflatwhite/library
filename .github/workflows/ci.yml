@@ -226,7 +226,7 @@ jobs:
       - name: Build image
         run: |
           export DOCKER_HOST=tcp://docker:2375
-          docker build -t "$IMAGE:$TAG" .
+          docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE:$TAG" .
       - name: Save image
         run: |
           export DOCKER_HOST=tcp://docker:2375
