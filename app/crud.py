@@ -104,9 +104,7 @@ def issue_copy(db: Session, data: schemas.LoanCreate) -> models.Loan:
     if copy_ is None:
         raise DomainError(f"Экземпляр с id={data.copy_id} не найден")
     if copy_.status != models.CopyStatus.AVAILABLE:
-        raise DomainError(
-            f"Нельзя выдать экземпляр id={copy_.id}: сначала оформите возврат предыдущей выдачи."
-        )
+        raise DomainError(f"Нельзя выдать экземпляр id={copy_.id}: сначала оформите возврат.")
     issued_at = datetime.utcnow()
     loan = models.Loan(
         copy_id=copy_.id,
