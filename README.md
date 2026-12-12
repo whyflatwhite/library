@@ -78,6 +78,7 @@ make down
     action.yml             - установка Docker CLI и Compose в заданиях CI
   workflows/
     ci.yml                 - автоматическая проверка проекта при изменениях
+    deploy.yml             - развертывание на staging после CI, ручной деплой тега и откат
   CODEOWNERS               - владельцы критических файлов, у которых запрашивается ревью
 
 app/                       
@@ -103,12 +104,14 @@ app/
 
 deploy/
   app-setup.sh             - развертывание сервера приложения library-app
+  compose.staging.yml      - запуск приложения и БД на staging из образа в registry
   db-setup.sh              - развертывание сервера базы данных library-db
   firewall.sh              - скрипт для брандмауэра
   harden.sh                - скрипт для усиления защиты ssh
   library.env.example      - шаблон настроек приложения
   library.service          - файл службы systemd для приложения
   migrate.env.example      - шаблон настроек для миграций
+  staging.env.example      - шаблон настроек staging
 
 docs/                      
   API.md                   - описание API
@@ -129,6 +132,8 @@ scripts/
   ci_db_check.sh           - проверка миграций и резервного копирования на тестовой БД
   container_check.sh       - автоматическая проверка окружения
   container_db.sh          - миграции, резервная копия и восстановление в контейнерах
+  deploy.sh                - развертывание выпуска на сервере, проверка после него и откат
+  smoke_test.py            - проверка работающего релиза: /health, /version, основной сценарий
 
 static/                    - статические файлы приложения
   index.html               - HTML-страница пользовательского интерфейса
@@ -142,11 +147,14 @@ tests/
   test_ci_config.py        - проверка, что обязательные правила CI не ослаблены
   test_container_rules.py  - статические проверки запретов: latest, root, секреты, healthcheck, порты, лимиты
   test_db_integration.py   - интеграционные тесты с БД: ограничения, изоляция данных
+  test_deploy_config.py    - проверка правил развертывания: образ без сборки, настройки вне образа, откат
   test_health.py           - тесты health-check эндпоинта
   test_loans.py            - тесты работы с выдачей/арендой книг
   test_loans_rules.py      - тесты правил выдачи и возврата, срока возврата
   test_migrations.py       - тесты миграций на чистой и заполненной БД
   test_schemas.py          - тесты валидации и граничных значений
+  test_smoke_script.py     - тесты скрипта проверки релиза
+  test_version.py          - тесты эндпоинта /version
 
 .dockerignore              - список файлов, которые не попадут в сборку
 .env.example               - пример переменных окружения и настроек проекта
