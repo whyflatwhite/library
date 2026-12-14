@@ -1,0 +1,65 @@
+---
+# ОБЩИЕ параметры: одинаковы для всех окружений и узлов.
+# Окруженческие значения лежат в inventories/<окружение>/group_vars/<окружение>/main.yml,
+# узловые - в inventories/<окружение>/host_vars/<узел>.yml,
+# секретные - в зашифрованном inventories/<окружение>/group_vars/<окружение>/vault.yml.
+
+# Сеть администраторов (host-only): отсюда разрешены SSH и порт приложения
+admin_net: 192.168.56.0/24
+
+# Администраторы узлов: учетная запись с sudo и публичный ключ из ansible/files/ssh/<имя>.pub
+admin_users:
+  - name: lera
+
+# Учетная запись автоматизации: ею pipeline подключается к узлам (ключ ansible/files/ssh/ansible.pub)
+automation_user: ansible
+
+# Вход по SSH разрешен только этим пользователям
+ssh_allowed_users: "{{ (admin_users | map(attribute='name') | list) + [automation_user] }}"
+
+base_packages:
+  - acl
+  - ca-certificates
+  - curl
+  - gnupg
+  - python3
+  - python3-apt
+  - sudo
+  - ufw
+  - util-linux
+
+# Docker из официального репозитория Docker (архитектура виртуальных машин - x86_64)
+docker_apt_arch: amd64
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-compose-plugin
+
+# Образ приложения берется из registry и на узле не собирается
+image_repo: ghcr.io/whyflatwhite/library-api
+registry_host: ghcr.io
+registry_user: whyflatwhite
+# Образ БД должен совпадать с deploy/compose.staging.yml (это проверяет tests/test_infra_config.py)
+postgres_image: postgres:16.4-alpine
+db_user: library_user
+
+# Служебная учетная запись развертывания: без пароля, без входа, без sudo, в группе docker
+app_user: deploy
+
+# Каталоги и имена на узле
+app_dir: "/opt/library-{{ env_name }}"
+release_dir: "{{ app_dir }}/release"
+state_dir: "{{ app_dir }}/state"
+env_file: "{{ app_dir }}/app.env"
+compose_project: "library-{{ env_name }}"
+# Корень репозитория на узле управления: оттуда копируются скрипты и Compose-файл
+repo_root: "{{ playbook_dir | dirname }}"
+
+# Порты, которые снаружи должны быть закрыты (проверяется после настройки)
+closed_ports:
+  - 5432
+
+# Секреты берутся только из vault.yml (значения хранятся в зашифрованном виде)
+db_password: "{{ vault_db_password }}"
+registry_token: "{{ vault_registry_token }}"
