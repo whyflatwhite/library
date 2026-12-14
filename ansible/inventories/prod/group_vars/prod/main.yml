@@ -1,0 +1,9 @@
+---
+# ОКРУЖЕНЧЕСКИЕ параметры prod. Секреты окружения - в соседнем зашифрованном vault.yml
+env_name: prod
+app_env: production
+app_port: 8000
+log_level: WARNING
+db_name: library_prod
+# Версия приложения: тег образа, опубликованного в registry (замена - обычным PR)
+app_image_tag: sha-5e89325

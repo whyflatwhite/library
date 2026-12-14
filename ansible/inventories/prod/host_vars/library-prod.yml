@@ -1,0 +1,4 @@
+---
+# УЗЛОВЫЕ параметры library-prod
+ansible_host: 192.168.56.13
+ansible_user: lera
