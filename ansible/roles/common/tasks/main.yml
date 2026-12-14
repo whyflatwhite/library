@@ -1,0 +1,21 @@
+---
+- name: Обновить индекс пакетов
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 86400
+  changed_when: false
+
+- name: Установить базовые пакеты
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+
+- name: Задать имя узла по инвентарю
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Привязать имя узла к адресу 127.0.1.1
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1 {{ inventory_hostname }}"
