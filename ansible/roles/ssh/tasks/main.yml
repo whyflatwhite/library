@@ -1,0 +1,17 @@
+---
+- name: Проверить, что пользователь подключения останется в списке разрешенных
+  ansible.builtin.assert:
+    that:
+      - ansible_user in ssh_allowed_users
+    fail_msg: "Пользователь {{ ansible_user }} не входит в admin_users и automation_user"
+    quiet: true
+
+- name: Настройки sshd (проверяются sshd -t до применения)
+  ansible.builtin.template:
+    src: 10-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Перечитать настройки sshd
