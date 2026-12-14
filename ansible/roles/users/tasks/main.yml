@@ -1,0 +1,50 @@
+---
+- name: Учетные записи администраторов (с sudo)
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+  loop: "{{ admin_users }}"
+
+- name: Публичные ключи администраторов
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/ssh/' ~ item.name ~ '.pub') }}"
+    state: present
+  loop: "{{ admin_users }}"
+
+- name: Учетная запись автоматизации (без пароля)
+  ansible.builtin.user:
+    name: "{{ automation_user }}"
+    shell: /bin/bash
+    create_home: true
+    password_lock: true
+    state: present
+
+- name: Публичный ключ учетной записи автоматизации
+  ansible.posix.authorized_key:
+    user: "{{ automation_user }}"
+    key: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/ssh/' ~ automation_user ~ '.pub') }}"
+    state: present
+
+- name: Учетная запись автоматизации выполняет sudo без пароля (файл проверяется visudo)
+  ansible.builtin.copy:
+    content: "{{ automation_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    dest: "/etc/sudoers.d/90-{{ automation_user }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Служебный пользователь развертывания (без пароля, без входа, без sudo, в группе docker)
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    shell: /usr/sbin/nologin
+    create_home: true
+    groups: docker
+    append: true
+    password_lock: true
+    state: present

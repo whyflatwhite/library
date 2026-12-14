@@ -1,0 +1,28 @@
+---
+- name: Разрешить SSH из сети администраторов
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ admin_net }}"
+    port: "22"
+    proto: tcp
+
+- name: Разрешить порт приложения из сети администраторов
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ admin_net }}"
+    port: "{{ app_port }}"
+    proto: tcp
+
+- name: Входящие подключения по умолчанию запрещены
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: Исходящие подключения по умолчанию разрешены
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Включить ufw
+  community.general.ufw:
+    state: enabled
