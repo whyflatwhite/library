@@ -1,0 +1,39 @@
+---
+# Проверка доступности приложения после настройки. Выполняется с узла управления, то есть
+# так, как приложение видят остальные: через сеть и firewall узла. Ничего на узле не меняет.
+- name: /health отвечает status ok
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ app_port }}/health"
+    return_content: true
+    timeout: 5
+  register: health_response
+  until: (health_response.status | default(0)) == 200 and ((health_response.json | default({})).status | default('')) == 'ok'
+  retries: 10
+  delay: 3
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: /version равен развернутому тегу
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ app_port }}/version"
+    return_content: true
+    timeout: 5
+  register: version_response
+  failed_when: ((version_response.json | default({})).version | default('')) != app_image_tag
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Лишние порты снаружи закрыты (порт БД и другие из closed_ports)
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ item }}"
+    state: stopped
+    timeout: 5
+  loop: "{{ closed_ports }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false

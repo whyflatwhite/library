@@ -1,0 +1,21 @@
+---
+# Привести узлы окружения к требуемому состоянию. Запуск: см. docs/CONTRIBUTING.md
+# (раздел «Инфраструктурный код»). Повторный запуск ничего не меняет, если узел уже в нужном состоянии.
+- name: Подготовка узла и запуск приложения
+  hosts: all
+  become: true
+  roles:
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: users
+      tags: [users]
+    - role: ssh
+      tags: [ssh]
+    - role: firewall
+      tags: [firewall]
+    - role: app
+      tags: [app]
+    - role: check
+      tags: [check]
