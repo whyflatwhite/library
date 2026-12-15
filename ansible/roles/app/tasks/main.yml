@@ -1,0 +1,128 @@
+---
+# Приложение на узле: каталоги, файлы выпуска, настройки окружения и запуск.
+# Развертывание выполняет тот же scripts/deploy.sh, что и в ЛР6: образ берется из registry по тегу,
+# миграции применяются, версия и основной сценарий проверяются. Выпуск без проверки не принимается.
+- name: Каталог окружения
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0750"
+
+- name: Каталоги выпуска (владелец root, deploy только читает и запускает)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0755"
+  loop:
+    - "{{ release_dir }}"
+    - "{{ release_dir }}/scripts"
+    - "{{ release_dir }}/deploy"
+
+- name: Каталог состояния выпусков (сюда пишет deploy.sh)
+  ansible.builtin.file:
+    path: "{{ state_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0750"
+
+- name: Файлы выпуска из репозитория (скрипт развертывания, проверка релиза, Compose-файл)
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/{{ item.path }}"
+    dest: "{{ release_dir }}/{{ item.path }}"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: scripts/deploy.sh, mode: "0755" }
+    - { path: scripts/smoke_test.py, mode: "0644" }
+    - { path: deploy/compose.staging.yml, mode: "0644" }
+  register: release_files
+
+- name: Файл настроек окружения (пароль из vault, содержимое в журнал не выводится)
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: "{{ env_file }}"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0640"
+  register: env_result
+  no_log: true
+
+- name: Проверить, есть ли на узле образ БД (чтение, ничего не меняет)
+  ansible.builtin.command:
+    cmd: docker image inspect {{ postgres_image }}
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+  register: db_image
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Загрузить образ БД (развертывание запускается с --pull never и сам его не скачивает)
+  ansible.builtin.command:
+    cmd: docker pull {{ postgres_image }}
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+  when: db_image.rc != 0
+  changed_when: true
+
+- name: Последняя принятая версия из истории выпусков (чтение, ничего не меняет)
+  ansible.builtin.command:
+    cmd: tail -n 1 {{ state_dir }}/history
+    chdir: "{{ app_dir }}"
+  register: accepted_tag
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Ответ приложения до настройки (чтение, ничего не меняет)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health"
+    timeout: 5
+  register: local_health
+  failed_when: false
+  check_mode: false
+
+- name: Решить, нужно ли развертывание
+  ansible.builtin.set_fact:
+    app_needs_deploy: >-
+      {{ (accepted_tag.stdout | trim) != app_image_tag
+         or (local_health.status | default(0)) != 200
+         or release_files is changed
+         or env_result is changed }}
+
+- name: Развертывание и проверка выпуска
+  when: app_needs_deploy | bool
+  block:
+    - name: Войти в registry (токен хранится только на время развертывания)
+      ansible.builtin.command:
+        cmd: docker login {{ registry_host }} -u {{ registry_user }} --password-stdin
+        stdin: "{{ registry_token }}"
+        chdir: "{{ app_dir }}"
+      become_user: "{{ app_user }}"
+      no_log: true
+      changed_when: false
+
+    - name: Развернуть версию и проверить выпуск (scripts/deploy.sh)
+      ansible.builtin.command:
+        cmd: "{{ release_dir }}/scripts/deploy.sh deploy {{ app_image_tag }}"
+        chdir: "{{ app_dir }}"
+      become_user: "{{ app_user }}"
+      environment:
+        IMAGE_REPO: "{{ image_repo }}"
+        ENV_FILE: "{{ env_file }}"
+        STATE_DIR: "{{ state_dir }}"
+        PROJECT: "{{ compose_project }}"
+      changed_when: true
+  always:
+    - name: Выйти из registry
+      ansible.builtin.command:
+        cmd: docker logout {{ registry_host }}
+        chdir: "{{ app_dir }}"
+      become_user: "{{ app_user }}"
+      changed_when: false
