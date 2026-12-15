@@ -1,0 +1,91 @@
+name: Infrastructure
+
+# Проверка инфраструктурного кода: на каждом изменении (PR и main).
+# Применение к узлам: только вручную (Run workflow), только из main, на self-hosted runner и
+# после подтверждения окружения infrastructure. Режим check показывает расхождения и ничего не меняет.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ansible/**"
+      - ".github/workflows/infra.yml"
+      - "scripts/deploy.sh"
+      - "scripts/smoke_test.py"
+      - "deploy/compose.staging.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ansible/**"
+      - ".github/workflows/infra.yml"
+      - "scripts/deploy.sh"
+      - "scripts/smoke_test.py"
+      - "deploy/compose.staging.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Окружение: dev или prod"
+        type: choice
+        options: [dev, prod]
+        default: dev
+      mode:
+        description: "check - показать расхождения без изменений, apply - привести узел к требуемому состоянию"
+        type: choice
+        options: [check, apply]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infrastructure
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container: python:3.12.7-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ansible
+        run: pip install "ansible==10.*"
+      - name: Syntax check for every environment (encrypted files are not needed for it)
+        working-directory: ansible
+        shell: bash
+        env:
+          ANSIBLE_CONFIG: ansible.cfg
+        run: |
+          rm -f inventories/*/group_vars/*/vault.yml
+          for env in dev prod; do
+            ansible-playbook -i "inventories/$env/hosts.yml" site.yml --syntax-check
+          done
+
+  apply:
+    needs: [validate]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, staging]
+    environment: infrastructure
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check or apply the environment
+        working-directory: ansible
+        shell: bash
+        env:
+          ANSIBLE_CONFIG: ansible.cfg
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+          TARGET_ENV: ${{ inputs.environment }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          umask 077
+          printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$RUNNER_TEMP/vault_pass"
+          export ANSIBLE_VAULT_PASSWORD_FILE="$RUNNER_TEMP/vault_pass"
+          args=(-i "inventories/$TARGET_ENV/hosts.yml" site.yml --diff
+            -e ansible_user=ansible
+            -e ansible_ssh_private_key_file=/home/deploy/.ssh/ansible_ed25519)
+          if [ "$MODE" = "check" ]; then
+            args+=(--check)
+          fi
+          ansible-playbook "${args[@]}"
+      - name: Remove the vault password file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/vault_pass"
