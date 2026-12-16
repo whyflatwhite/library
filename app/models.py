@@ -8,6 +8,8 @@ from app.database import Base
 
 LOAN_DAYS_DEFAULT = 14
 LOAN_DAYS_MAX = 90
+LOAN_RENEW_DAYS_DEFAULT = 7
+LOAN_RENEW_DAYS_MAX = 30
 
 
 def default_due_at() -> datetime:
