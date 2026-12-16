@@ -8,7 +8,15 @@ WORKFLOW = yaml.safe_load(WORKFLOW_TEXT)
 JOBS = WORKFLOW["jobs"]
 TRIGGERS = WORKFLOW.get("on", WORKFLOW.get(True))
 CODEOWNERS = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
-MANDATORY = ["style", "tests", "migrations", "backup", "security", "container-check"]
+MANDATORY = [
+    "style",
+    "tests",
+    "migrations",
+    "backup",
+    "security",
+    "container-check",
+    "observability",
+]
 DIND_HOST = "tcp://docker:2375"
 DOCKER_COMMANDS = ("docker ", "make container-check", "ci_db_check.sh")
 
@@ -105,7 +113,13 @@ def test_build_stage_scans_image_and_fails_on_findings():
 
 def test_pipeline_uses_the_same_commands_as_local_work():
     commands = _commands(*JOBS)
-    for command in ["make lint", "make test", "make sast", "make container-check"]:
+    for command in [
+        "make lint",
+        "make test",
+        "make sast",
+        "make container-check",
+        "make observability-check",
+    ]:
         assert command in commands, command
 
 

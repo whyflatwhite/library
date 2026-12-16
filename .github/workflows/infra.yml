@@ -1,13 +1,11 @@
 name: Infrastructure
 
-# Проверка инфраструктурного кода: на каждом изменении (PR и main).
-# Применение к узлам: только вручную (Run workflow), только из main, на self-hosted runner и
-# после подтверждения окружения infrastructure. Режим check показывает расхождения и ничего не меняет.
 on:
   pull_request:
     branches: [main]
     paths:
       - "ansible/**"
+      - "observability/**"
       - ".github/workflows/infra.yml"
       - "scripts/deploy.sh"
       - "scripts/smoke_test.py"
@@ -16,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "ansible/**"
+      - "observability/**"
       - ".github/workflows/infra.yml"
       - "scripts/deploy.sh"
       - "scripts/smoke_test.py"
