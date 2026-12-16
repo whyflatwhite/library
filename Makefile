@@ -1,4 +1,4 @@
-.PHONY: setup run test quality lint sast migrate backup restore verify up down container-check container-migrate container-backup container-restore
+.PHONY: setup run test quality lint sast migrate backup restore verify up down container-check container-migrate container-backup container-restore observability-check
 
 setup:
 	python -m venv .venv
@@ -53,3 +53,6 @@ container-backup:
 
 container-restore:
 	bash scripts/container_db.sh restore $(FILE)
+
+observability-check:
+	bash scripts/observability_check.sh

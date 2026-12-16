@@ -200,8 +200,30 @@ jobs:
           export DOCKER_HOST=tcp://docker:2375
           make container-check
 
+  observability:
+    runs-on: ubuntu-latest
+    container: python:3.12.7-bookworm
+    services:
+      docker:
+        image: docker:27.3.1-dind
+        options: >-
+          --privileged
+          --health-cmd "docker info"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 20
+        env:
+          DOCKER_TLS_CERTDIR: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-tools
+      - name: Observability config check (make observability-check)
+        run: |
+          export DOCKER_HOST=tcp://docker:2375
+          make observability-check
+
   build:
-    needs: [style, tests, migrations, backup, security, container-check]
+    needs: [style, tests, migrations, backup, security, container-check, observability]
     runs-on: ubuntu-latest
     container: python:3.12.7-bookworm
     services:
@@ -251,7 +273,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: [style, tests, migrations, backup, security, container-check, build]
+    needs: [style, tests, migrations, backup, security, container-check, observability, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container: python:3.12.7-bookworm
