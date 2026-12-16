@@ -67,7 +67,7 @@ def _role_tasks(role: str) -> list[dict[str, Any]]:
     return _flatten(_load(ANSIBLE / "roles" / role / "tasks" / "main.yml"))
 
 
-ROLES = ("common", "docker", "users", "ssh", "firewall", "app", "check")
+ROLES = ("common", "docker", "users", "ssh", "firewall", "app", "monitoring", "check")
 TASKS = [task for role in ROLES for task in _role_tasks(role)]
 HANDLERS = _load(ANSIBLE / "roles" / "ssh" / "handlers" / "main.yml")
 COMMON = _load(ANSIBLE / "group_vars" / "all.yml")
@@ -149,7 +149,12 @@ def test_firewall_denies_incoming_and_opens_only_needed_ports():
     rules = [_args(task) for task in _role_tasks("firewall")]
     assert any(r.get("default") == "deny" and r.get("direction") == "incoming" for r in rules)
     allowed = [r for r in rules if r.get("rule") == "allow"]
-    assert {str(r["port"]) for r in allowed} == {"22", "{{ app_port }}"}
+    assert {str(r["port"]) for r in allowed} == {
+        "22",
+        "{{ app_port }}",
+        "{{ grafana_port }}",
+        "{{ prometheus_port }}",
+    }
     assert all(r["from_ip"] == "{{ admin_net }}" for r in allowed)
     assert rules[-1] == {"state": "enabled"}
     assert 5432 in COMMON["closed_ports"]
@@ -184,7 +189,8 @@ def test_versions_are_pinned():
 def test_tasks_with_secrets_hide_their_output():
     for task in TASKS:
         text = json.dumps(task, ensure_ascii=False)
-        if any(word in text for word in ("registry_token", "db_password", "app.env.j2")):
+        secrets = ("registry_token", "db_password", "app.env.j2", "grafana_admin_password")
+        if any(word in text for word in secrets + ("monitoring.env.j2",)):
             assert task.get("no_log") is True, task["name"]
 
 
