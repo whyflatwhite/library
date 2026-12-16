@@ -37,3 +37,49 @@
   delegate_to: localhost
   become: false
   check_mode: false
+
+- name: Prometheus готов принимать запросы
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ prometheus_port }}/-/ready"
+    timeout: 5
+  register: prometheus_ready
+  until: (prometheus_ready.status | default(0)) == 200
+  retries: 10
+  delay: 3
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Prometheus собирает метрики со всех целей (приложение, узел, контейнеры, он сам)
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ prometheus_port }}/api/v1/query?query=up"
+    return_content: true
+    timeout: 5
+  register: prometheus_targets
+  until: >-
+    (prometheus_targets.json | default({})).get('data', {}).get('result', [])
+    | selectattr('value.1', 'equalto', '1') | list | length == 4
+  retries: 12
+  delay: 5
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Grafana работает и подключена к своей базе
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ grafana_port }}/api/health"
+    return_content: true
+    timeout: 5
+  register: grafana_health
+  until: (grafana_health.json | default({})).get('database', '') == 'ok'
+  retries: 10
+  delay: 3
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
