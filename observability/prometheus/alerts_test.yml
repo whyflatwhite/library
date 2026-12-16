@@ -1,0 +1,111 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="library-api", instance="api:8000"}'
+        values: "1 1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: app
+              job: library-api
+              instance: "api:8000"
+            exp_annotations:
+              summary: "Приложение не отвечает на сбор метрик"
+              runbook: "docs/RUNBOOK.md#apidown"
+
+  - interval: 1m
+    input_series:
+      - series: 'library_database_up{job="library-api", instance="api:8000"}'
+        values: "1 1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DatabaseDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: DatabaseDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: database
+              job: library-api
+              instance: "api:8000"
+            exp_annotations:
+              summary: "Приложение не может обратиться к базе данных"
+              runbook: "docs/RUNBOOK.md#databasedown"
+
+  - interval: 1m
+    input_series:
+      - series: 'library_http_requests_total{method="GET", route="/authors", status="200"}'
+        values: "0+10x20"
+      - series: 'library_http_requests_total{method="GET", route="/authors", status="500"}'
+        values: "0+5x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: app
+            exp_annotations:
+              summary: "Больше 5% запросов завершаются ошибкой сервера"
+              runbook: "docs/RUNBOOK.md#higherrorrate"
+
+  - interval: 1m
+    input_series:
+      - series: 'library_http_requests_total{method="GET", route="/authors", status="200"}'
+        values: "0+10x20"
+      - series: 'library_http_requests_total{method="GET", route="/authors", status="500"}'
+        values: "0+0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{mountpoint="/", fstype="ext4", device="sda1", instance="node-exporter:9100", job="node"}'
+        values: "100+0x20"
+      - series: 'node_filesystem_avail_bytes{mountpoint="/", fstype="ext4", device="sda1", instance="node-exporter:9100", job="node"}'
+        values: "10+0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: host
+              mountpoint: "/"
+              fstype: ext4
+              device: sda1
+              instance: "node-exporter:9100"
+              job: node
+            exp_annotations:
+              summary: "На корневом разделе занято больше 85% места"
+              runbook: "docs/RUNBOOK.md#diskalmostfull"
+
+  - interval: 1m
+    input_series:
+      - series: 'container_last_seen{container_label_com_docker_compose_service="api", name="library-dev-api-1"}'
+        values: "1+0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AppContainerMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: container
+              container_label_com_docker_compose_service: db
+            exp_annotations:
+              summary: "Контейнер приложения или базы данных не найден"
+              runbook: "docs/RUNBOOK.md#appcontainermissing"

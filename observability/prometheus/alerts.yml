@@ -1,0 +1,116 @@
+groups:
+  - name: library-app
+    rules:
+      - alert: ApiDown
+        expr: up{job="library-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: app
+        annotations:
+          summary: "Приложение не отвечает на сбор метрик"
+          runbook: "docs/RUNBOOK.md#apidown"
+
+      - alert: DatabaseDown
+        expr: library_database_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "Приложение не может обратиться к базе данных"
+          runbook: "docs/RUNBOOK.md#databasedown"
+
+      - alert: HighErrorRate
+        expr: >-
+          sum(rate(library_http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(library_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          component: app
+        annotations:
+          summary: "Больше 5% запросов завершаются ошибкой сервера"
+          runbook: "docs/RUNBOOK.md#higherrorrate"
+
+      - alert: SlowResponses
+        expr: >-
+          histogram_quantile(0.95,
+          sum by (le) (rate(library_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+          component: app
+        annotations:
+          summary: "95% запросов обрабатываются дольше секунды"
+          runbook: "docs/RUNBOOK.md#slowresponses"
+
+  - name: library-containers
+    rules:
+      - alert: AppContainerMissing
+        expr: >-
+          absent(container_last_seen{container_label_com_docker_compose_service="api"})
+          or absent(container_last_seen{container_label_com_docker_compose_service="db"})
+        for: 1m
+        labels:
+          severity: critical
+          component: container
+        annotations:
+          summary: "Контейнер приложения или базы данных не найден"
+          runbook: "docs/RUNBOOK.md#appcontainermissing"
+
+      - alert: ContainerRestarted
+        expr: >-
+          changes(container_start_time_seconds{container_label_com_docker_compose_service=~"api|db"}[10m]) > 0
+        labels:
+          severity: warning
+          component: container
+        annotations:
+          summary: "Контейнер приложения или базы данных перезапускался за последние 10 минут"
+          runbook: "docs/RUNBOOK.md#containerrestarted"
+
+      - alert: ContainerMemoryHigh
+        expr: >-
+          container_memory_working_set_bytes{container_label_com_docker_compose_service=~"api|db"}
+          / (container_spec_memory_limit_bytes{container_label_com_docker_compose_service=~"api|db"} > 0) > 0.9
+        for: 2m
+        labels:
+          severity: warning
+          component: container
+        annotations:
+          summary: "Контейнер использует больше 90% своего лимита памяти"
+          runbook: "docs/RUNBOOK.md#containermemoryhigh"
+
+  - name: library-host
+    rules:
+      - alert: DiskAlmostFull
+        expr: >-
+          1 - node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: host
+        annotations:
+          summary: "На корневом разделе занято больше 85% места"
+          runbook: "docs/RUNBOOK.md#diskalmostfull"
+
+      - alert: HostMemoryHigh
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: host
+        annotations:
+          summary: "На узле занято больше 90% оперативной памяти"
+          runbook: "docs/RUNBOOK.md#hostmemoryhigh"
+
+      - alert: MonitoringTargetDown
+        expr: up{job=~"node|cadvisor"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Сборщик метрик узла или контейнеров не отвечает"
+          runbook: "docs/RUNBOOK.md#monitoringtargetdown"
