@@ -33,3 +33,23 @@
     name: docker
     state: started
     enabled: true
+
+- name: Настройки Docker (классическое хранилище образов, иначе cAdvisor не видит контейнеры)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "features": {
+          "containerd-snapshotter": false
+        }
+      }
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_daemon_config
+
+- name: Перезапустить Docker после смены настроек
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  when: docker_daemon_config is changed
