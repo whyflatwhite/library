@@ -1,0 +1,45 @@
+---
+- name: Каталоги конфигурации мониторинга
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0755"
+  loop: "{{ monitoring_dirs }}"
+
+- name: Файлы конфигурации мониторинга из репозитория
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/observability/{{ item }}"
+    dest: "{{ monitoring_dir }}/{{ item }}"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0644"
+  loop: "{{ monitoring_files }}"
+  register: monitoring_files_result
+
+- name: Файл настроек мониторинга (пароль Grafana из vault, содержимое в журнал не выводится)
+  ansible.builtin.template:
+    src: monitoring.env.j2
+    dest: "{{ monitoring_dir }}/monitoring.env"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0640"
+  register: monitoring_env_result
+  no_log: true
+
+- name: Запустить или обновить стек мониторинга (контейнеры пересоздаются, только если изменилась конфигурация)
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -p {{ monitoring_project }}
+      --env-file {{ monitoring_dir }}/monitoring.env
+      -f {{ monitoring_dir }}/compose.yml
+      up -d --remove-orphans
+      {{ '--force-recreate' if (monitoring_files_result is changed or monitoring_env_result is changed) else '' }}
+    chdir: "{{ monitoring_dir }}"
+  become_user: "{{ app_user }}"
+  register: monitoring_up
+  changed_when: >-
+    monitoring_files_result is changed
+    or monitoring_env_result is changed
+    or ((monitoring_up.stdout | default('')) ~ (monitoring_up.stderr | default(''))) is search('Started|Created|Recreated|Pulled')

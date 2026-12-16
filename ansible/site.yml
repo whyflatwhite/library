@@ -17,5 +17,7 @@
       tags: [firewall]
     - role: app
       tags: [app]
+    - role: monitoring
+      tags: [monitoring]
     - role: check
       tags: [check]
