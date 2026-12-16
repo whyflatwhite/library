@@ -59,7 +59,32 @@ repo_root: "{{ playbook_dir | dirname }}"
 # Порты, которые снаружи должны быть закрыты (проверяется после настройки)
 closed_ports:
   - 5432
+  - 9100
+  - 8080
+
+monitoring_dir: "{{ app_dir }}/monitoring"
+monitoring_project: "monitoring-{{ env_name }}"
+monitoring_bind: "{{ ansible_host }}"
+app_network: "{{ compose_project }}_backend"
+grafana_port: 3000
+prometheus_port: 9090
+monitoring_dirs:
+  - ""
+  - prometheus
+  - grafana
+  - grafana/provisioning
+  - grafana/provisioning/datasources
+  - grafana/provisioning/dashboards
+  - grafana/dashboards
+monitoring_files:
+  - compose.yml
+  - prometheus/prometheus.yml
+  - prometheus/alerts.yml
+  - grafana/provisioning/datasources/prometheus.yml
+  - grafana/provisioning/dashboards/dashboards.yml
+  - grafana/dashboards/library.json
 
 # Секреты берутся только из vault.yml (значения хранятся в зашифрованном виде)
 db_password: "{{ vault_db_password }}"
 registry_token: "{{ vault_registry_token }}"
+grafana_admin_password: "{{ vault_grafana_admin_password }}"
