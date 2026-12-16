@@ -136,6 +136,26 @@ def return_copy(db: Session, loan_id: int) -> models.Loan:
     return loan
 
 
+def renew_loan(db: Session, loan_id: int, days: int) -> models.Loan:
+    loan = db.get(models.Loan, loan_id)
+    if loan is None:
+        raise DomainError(f"Выдача с id={loan_id} не найдена")
+    if loan.returned_at is not None:
+        raise DomainError(f"Выдача id={loan_id} уже закрыта возвратом, продлевать нечего")
+    issued_at: datetime = loan.issued_at  # type: ignore[assignment]
+    due_at: datetime = loan.due_at  # type: ignore[assignment]
+    if due_at < datetime.utcnow():
+        raise DomainError(f"Срок выдачи id={loan_id} уже истек, продление невозможно")
+    new_due_at = due_at + timedelta(days=days)
+    if new_due_at - issued_at > timedelta(days=models.LOAN_DAYS_MAX):
+        raise DomainError(f"Общий срок выдачи не может быть больше {models.LOAN_DAYS_MAX} дней")
+    loan.due_at = new_due_at  # type: ignore[assignment]
+    db.add(loan)
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
 def list_loans(db: Session, active_only: bool = False):
     query = db.query(models.Loan)
     if active_only:
