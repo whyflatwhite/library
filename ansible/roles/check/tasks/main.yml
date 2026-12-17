@@ -26,6 +26,7 @@
   become: false
   changed_when: false
   check_mode: false
+  when: not ansible_check_mode
 
 - name: Лишние порты снаружи закрыты (порт БД и другие из closed_ports)
   ansible.builtin.wait_for:
