@@ -1,9 +1,7 @@
 ---
-# ОКРУЖЕНЧЕСКИЕ параметры dev. Секреты окружения - в соседнем зашифрованном vault.yml
 env_name: dev
 app_env: dev
 app_port: 8082
 log_level: DEBUG
 db_name: library_dev
-# Версия приложения: тег образа, опубликованного в registry (замена - обычным PR)
-app_image_tag: sha-d50bb5a
+app_image_tag: sha-6c09dbd
