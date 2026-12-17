@@ -97,7 +97,15 @@ ansible/                   - инфраструктура как код: под�
     users/                 - администраторы, учетная запись автоматизации, пользователь deploy
     ssh/                   - усиление SSH (шаблон 10-hardening.conf.j2, перечитывание sshd)
     firewall/              - ufw: открыты только SSH и порт приложения
-    app/                   - каталоги, настройки окружения (шаблон app.env.j2) и запуск scripts/deploy.sh
+    app/                   - каталоги, настройки окружения (шаблон app.env.j2) и запуск 
+    monitoring/              - стек наблюдаемости на узле: Prometheus, Grafana (файлы из observability/)
+
+observability/              - наблюдаемость как код
+  compose.yml               - Prometheus, Grafana, node-exporter, cAdvisor
+  prometheus/               - prometheus.yml, alerts.yml (правила тревог), alerts_test.yml (тесты правил)
+  grafana/                  - источник данных, подключение дашбордов, дашборд library.json
+
+scripts/deploy.sh
     check/                 - проверка /health, /version и закрытых портов после настройки
 
 app/                       
@@ -111,13 +119,17 @@ app/
     faculties.py           - эндпоинты для работы с факультетами
     health.py              - проверка состояния и доступности API
     loans.py               - эндпоинты для выдачи и возврата книг
+    prometheus.py           - адрес /metrics
     reports.py             - эндпоинты для формирования отчетов
   __init__.py              - обозначает app как Python-пакет
   auth.py                  - аутентификация и авторизация пользователей
   config.py                - настройки приложения и конфигурация
   crud.py                  - операции с БД и бизнес-логика
   database.py              - подключение и настройка базы данных
+  logging_config.py        - журнал JSON и маскирование секретов
   main.py                  - точка входа FastAPI-приложения
+  metrics.py               - метрики Prometheus
+  middleware.py            - идентификатор запроса, метрики и журнал запросов
   models.py                - ORM-модели базы данных
   schemas.py               - схемы и валидация запросов/ответов
 
@@ -136,7 +148,8 @@ docs/
   API.md                   - описание API
   CONTRIBUTING.md          - правила по разработке проекта
   DATA_MODEL.md            - описание структуры и связей модели данных
-  DEPLOYMENT.md		   - развертывание приложения на двух серверах
+  DEPLOYMENT.md            - развертывание приложения на двух серверах
+  RUNBOOK.md               - диагностика и восстановление
 
 migrations/                
   versions/
@@ -152,7 +165,9 @@ scripts/
   container_check.sh       - автоматическая проверка окружения
   container_db.sh          - миграции, резервная копия и восстановление в контейнерах
   deploy.sh                - развертывание выпуска на сервере, проверка после него и откат
-  smoke_test.py            - проверка работающего релиза: /health, /version, основной сценарий
+  observability_check.sh   - проверка конфигурации наблюдаемости
+  release_state.py         - снимок состояния до и после выпуска
+  smoke_test.py             - проверка работающего релиза: /health, /version, основной сценарий
 
 static/                    - статические файлы приложения
   index.html               - HTML-страница пользовательского интерфейса
@@ -168,9 +183,15 @@ tests/
   test_db_integration.py   - интеграционные тесты с БД: ограничения, изоляция данных
   test_deploy_config.py    - проверка правил развертывания: образ без сборки, настройки вне образа, откат
   test_health.py           - тесты health-check эндпоинта
+  test_health_degraded.py  - тесты деградировавшего состояния health-check
   test_infra_config.py     - проверка правил инфраструктурного кода: секреты, порты, права, pipeline
+  test_loan_renewal.py     - тесты продления выдачи
   test_loans.py            - тесты работы с выдачей/арендой книг
   test_loans_rules.py      - тесты правил выдачи и возврата, срока возврата
+  test_logging.py          - тесты журналирования
+  test_metrics.py          - тесты метрик
+  test_observability_config.py - тесты конфигурации наблюдаемости
+  test_release_state.py    - тесты снимка состояния до и после выпуска
   test_migrations.py       - тесты миграций на чистой и заполненной БД
   test_schemas.py          - тесты валидации и граничных значений
   test_smoke_script.py     - тесты скрипта проверки релиза
