@@ -12,6 +12,7 @@ library_database_up 1.0
 library_http_requests_total{method="GET",route="/authors",status="200"} 7.0
 library_http_requests_total{method="POST",route="/loans",status="400"} 2.0
 library_http_requests_total{method="GET",route="/x",status="500"} 1.0
+library_http_requests_total{method="POST",route="/loans/{loan_id}/renew",status="400"} 4.0
 library_loan_operations_total{operation="issued"} 3.0
 library_loan_operations_total{operation="renewed"} 1.0
 """
@@ -63,6 +64,7 @@ def test_state_contains_version_health_metrics_targets_and_alerts(server, capsys
     assert "GET /health: 200" in out
     assert "library_database_up: 1.0" in out
     assert "запросов 2xx: 7" in out
+    assert "запросов 4xx: 6" in out
     assert "запросов 5xx: 1" in out
     assert "выдачи, операция issued: 3" in out
     assert "цель library-api: DOWN" in out
@@ -81,3 +83,10 @@ def test_state_is_recorded_even_when_nothing_answers(capsys):
 def test_parse_samples_ignores_comments_and_reads_labels():
     samples = release_state.parse_samples('# HELP a b\na{x="1",y="2"} 3.5\nb 4\n')
     assert samples == [("a", {"x": "1", "y": "2"}, 3.5), ("b", {}, 4.0)]
+
+
+def test_parse_samples_reads_labels_with_braces_in_route():
+    line = 'a{route="/loans/{loan_id}/renew",status="400"} 2.0\n'
+    assert release_state.parse_samples(line) == [
+        ("a", {"route": "/loans/{loan_id}/renew", "status": "400"}, 2.0)
+    ]
